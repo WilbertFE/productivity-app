@@ -1,5 +1,7 @@
 import "server-only";
 import type { Pool, PoolClient, QueryResultRow } from "pg";
+import { isDemo } from "./demo";
+import { createDemoPool } from "./demo-db";
 import { createPool } from "./pool";
 
 // Created on first use, so importing this module (for example during
@@ -7,6 +9,8 @@ import { createPool } from "./pool";
 let pool: Pool | undefined;
 
 export function getPool(): Pool {
+  // Development only: an in-memory database with a dummy account (see demo.ts).
+  if (isDemo()) return (pool ??= createDemoPool());
   if (!pool) {
     if (!process.env.DATABASE_URL) {
       throw new Error("DATABASE_URL is not set. See .env.example.");

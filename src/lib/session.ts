@@ -3,10 +3,14 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { getAuth } from "./auth";
+import { DEMO_USER_ID, isDemo } from "./demo";
 
 export async function getSession() {
   // Read headers first: it marks the page as dynamic before anything can throw.
   const requestHeaders = await headers();
+  // Development only: DEMO_MODE=true signs you in as the dummy account. Always
+  // false in production (see demo.ts).
+  if (isDemo()) return { user: { id: DEMO_USER_ID } };
   return getAuth().api.getSession({ headers: requestHeaders });
 }
 
