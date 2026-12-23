@@ -44,8 +44,10 @@ export function ColumnChart({
 
   return (
     <figure className="space-y-1">
-      <div className="grid grid-cols-[2.25rem_1fr] gap-x-1">
-        <div className="relative h-40 text-xs text-muted-foreground tabular-nums" aria-hidden>
+      <div className="grid grid-cols-[auto_1fr] gap-x-2">
+        <div className="relative h-40 min-w-4 text-xs whitespace-nowrap text-muted-foreground tabular-nums" aria-hidden>
+          {/* In-flow and invisible, so the column is as wide as the longest label. */}
+          <span className="invisible block h-0">{maxLabel}</span>
           <span className="absolute top-0 right-0 -translate-y-1/2">{maxLabel}</span>
           <span className="absolute right-0 bottom-0 translate-y-1/2">0</span>
         </div>
