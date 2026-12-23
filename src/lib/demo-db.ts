@@ -5,6 +5,8 @@ import type { Pool } from "pg";
 import { DEMO_USER_EMAIL, DEMO_USER_ID, isDemo } from "./demo";
 import { addDays, todayFor, zonedTimeToUtc } from "./dates";
 import { habitInputSchema } from "./habits/types";
+import { billDueDate, cycleFor, previousCycle } from "./money/cycle";
+import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES } from "./money/types";
 
 // In-memory Postgres (PGlite) for demo mode. It runs the real migrations in
 // supabase/migrations, then adds a dummy account with sample data. Nothing is
@@ -23,7 +25,7 @@ interface DemoState {
   lock: Promise<void>;
 }
 
-const globalForDemo = globalThis as unknown as { __demoState?: Promise<DemoState> };
+const globalForDemo = globalThis as unknown as { __demoStateV2?: Promise<DemoState> };
 
 interface SeedContext {
   tz: string;
@@ -176,6 +178,116 @@ SEEDERS["0003_check_ins.sql"] = async (db, { today, at }) => {
   }
 };
 
+// Money: made-up student finances (allowance on the 5th, rent, a laptop goal, two small debts)
+// so every Money page has something to show. Nothing here is real data.
+SEEDERS["0004_money.sql"] = async (db, { today }) => {
+  const insert = async (text: string, params: unknown[]) => (await db.query(text, params)).rows as { id: string }[];
+  const START_DAY = 5;
+  await db.query("insert into money_settings (user_id, cycle_start_day, monthly_income) values ($1, $2, $3)", [
+    DEMO_USER_ID,
+    START_DAY,
+    2_500_000,
+  ]);
+
+  const wallet = async (name: string, kind: string, opening: number, order: number) =>
+    (await insert(
+      "insert into money_wallets (user_id, name, kind, opening_balance, sort_order) values ($1, $2, $3, $4, $5) returning id",
+      [DEMO_USER_ID, name, kind, opening, order],
+    ))[0].id;
+  const cash = await wallet("Cash", "cash", 300_000, 0);
+  const bank = await wallet("Bank", "bank", 800_000, 1);
+  const ewallet = await wallet("E-wallet", "ewallet", 300_000, 2);
+
+  const cat = new Map<string, string>();
+  for (const [kind, list] of [
+    ["expense", DEFAULT_EXPENSE_CATEGORIES],
+    ["income", DEFAULT_INCOME_CATEGORIES],
+  ] as const) {
+    for (const [i, c] of list.entries()) {
+      const id = (await insert(
+        "insert into money_categories (user_id, name, kind, icon, sort_order) values ($1, $2, $3, $4, $5) returning id",
+        [DEMO_USER_ID, c.name, kind, c.icon, i],
+      ))[0].id;
+      cat.set(`${kind}:${c.name}`, id);
+    }
+  }
+  const exp = (name: string) => cat.get(`expense:${name}`)!;
+
+  const bill = async (name: string, amount: number, dueDay: number, category: string) =>
+    (await insert(
+      "insert into money_bills (user_id, name, amount, due_day, category_id, wallet_id) values ($1, $2, $3, $4, $5, $6) returning id",
+      [DEMO_USER_ID, name, amount, dueDay, exp(category), bank],
+    ))[0].id;
+  const rent = await bill("Boarding house rent", 900_000, 8, "Rent");
+  const internet = await bill("Internet", 100_000, 25, "Internet and phone");
+  await bill("Phone data", 75_000, 28, "Internet and phone");
+
+  const goal = (await insert(
+    "insert into money_goals (user_id, name, target_amount, deadline) values ($1, $2, $3, $4) returning id",
+    [DEMO_USER_ID, "New laptop", 6_000_000, addDays(today, 200)],
+  ))[0].id;
+
+  const tx = (
+    kind: string,
+    walletId: string,
+    amount: number,
+    day: string,
+    extra: { category?: string; to?: string; bill?: string; goal?: string; note?: string } = {},
+  ) =>
+    db.query(
+      `insert into money_transactions (user_id, wallet_id, to_wallet_id, category_id, kind, amount, day, note, bill_id, goal_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [DEMO_USER_ID, walletId, extra.to ?? null, extra.category ?? null, kind, amount, day, extra.note ?? null, extra.bill ?? null, extra.goal ?? null],
+    );
+
+  // Two cycles of history: this one and the one before it.
+  const current = cycleFor(today, START_DAY);
+  const before = previousCycle(current, START_DAY);
+  for (const c of [before, current]) {
+    await tx("income", bank, 2_500_000, c.start, { category: cat.get("income:Allowance"), note: "Monthly allowance" });
+    await tx("transfer", bank, 300_000, addDays(c.start, 1), { to: ewallet });
+    await tx("transfer", bank, 200_000, addDays(c.start, 1), { to: cash });
+    const rentDay = billDueDate(c, 8);
+    if (rentDay <= today) await tx("expense", bank, 900_000, rentDay, { category: exp("Rent"), bill: rent, note: "Boarding house rent" });
+  }
+  // Last cycle's internet was paid; this cycle's is still coming up.
+  await tx("expense", bank, 100_000, billDueDate(before, 25), { category: exp("Internet and phone"), bill: internet, note: "Internet" });
+
+  await tx("saving", bank, 300_000, addDays(before.start, 6), { goal });
+  await tx("saving", bank, 300_000, addDays(current.start, 2), { goal });
+  await tx("saving", bank, 200_000, addDays(current.start, 10), { goal });
+  await tx("income", cash, 250_000, addDays(current.start, 7), { category: cat.get("income:Part-time"), note: "Tutoring" });
+
+  const food = [22_000, 18_000, 35_000, 15_000, 28_000, 20_000, 32_000];
+  for (let back = 0; back < 48; back++) {
+    const day = addDays(today, -back);
+    if (day < before.start) break;
+    if (back % 9 !== 4) await tx("expense", back % 3 === 0 ? ewallet : bank, food[back % 7], day, { category: exp("Food"), note: back % 3 === 0 ? "Lunch" : "Groceries" });
+    if (back % 2 === 0) await tx("expense", cash, 12_000, day, { category: exp("Transport"), note: "Angkot" });
+    if (back % 11 === 6) await tx("expense", ewallet, 65_000, day, { category: exp("Fun"), note: "Movie night" });
+    if (back === 15) await tx("expense", bank, 140_000, day, { category: exp("Study"), note: "Course book" });
+    if (back % 14 === 3) await tx("expense", cash, 25_000, day, { category: exp("Laundry") });
+  }
+
+  for (const [name, limit] of [["Food", 900_000], ["Transport", 250_000], ["Fun", 150_000], ["Study", 300_000]] as const) {
+    await db.query("insert into money_budgets (user_id, category_id, monthly_limit) values ($1, $2, $3)", [DEMO_USER_ID, exp(name), limit]);
+  }
+
+  const debt = async (person: string, direction: string, amount: number, due: string | null) =>
+    (await insert(
+      "insert into money_debts (user_id, person, direction, amount, note, due_date) values ($1, $2, $3, $4, $5, $6) returning id",
+      [DEMO_USER_ID, person, direction, amount, direction === "i_owe" ? "Group project supplies" : "Lunch and printing", due],
+    ))[0].id;
+  const iOwe = await debt("Rina", "i_owe", 150_000, addDays(today, 7));
+  await debt("Dimas", "owed_to_me", 75_000, null);
+  await db.query("insert into money_debt_payments (user_id, debt_id, amount, day) values ($1, $2, $3, $4)", [
+    DEMO_USER_ID,
+    iOwe,
+    50_000,
+    addDays(today, -3),
+  ]);
+};
+
 const MIGRATIONS_DIR = () => path.join(process.cwd(), "supabase", "migrations");
 const migrationFiles = () => readdirSync(MIGRATIONS_DIR()).filter((f) => f.endsWith(".sql")).sort();
 
@@ -209,12 +321,12 @@ async function createDemoState(): Promise<DemoState> {
 async function getDemoDb(): Promise<Db> {
   if (!isDemo()) throw new Error("Demo database requested outside demo mode.");
   // Cached on globalThis so dev hot reloads keep the same data.
-  const pending = (globalForDemo.__demoState ??= createDemoState());
+  const pending = (globalForDemo.__demoStateV2 ??= createDemoState());
   let state: DemoState;
   try {
     state = await pending;
   } catch (err) {
-    globalForDemo.__demoState = undefined; // a failed start is retried, not remembered
+    globalForDemo.__demoStateV2 = undefined; // a failed start is retried, not remembered
     throw err;
   }
   // A migration added while the server is running is applied on the next query.
