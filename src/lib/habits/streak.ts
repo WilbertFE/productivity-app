@@ -21,3 +21,24 @@ export function forgivingStreak(units: boolean[], forgive = 1): number {
   }
   return streak;
 }
+
+/**
+ * The longest forgiving streak anywhere in `units` (newest first, same shape as
+ * forgivingStreak). Walks from the oldest unit to the newest.
+ */
+export function longestForgivingStreak(units: boolean[], forgive = 1): number {
+  let run = 0;
+  let misses = 0;
+  let best = 0;
+  for (let i = units.length - 1; i >= 0; i--) {
+    if (units[i]) {
+      run++;
+      misses = 0;
+      best = Math.max(best, run);
+    } else if (i > 0) {
+      misses++;
+      if (misses > forgive) run = 0;
+    }
+  }
+  return best;
+}

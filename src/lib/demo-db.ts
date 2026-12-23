@@ -131,7 +131,7 @@ async function seedBase(db: Db, { tz, today, at }: SeedContext) {
 }
 
 // Check-ins: the last week, with one missed day (forgiven), and today left open to try the button.
-SEEDERS["0003_check_ins.sql"] = async (db, { today }) => {
+SEEDERS["0003_check_ins.sql"] = async (db, { today, at }) => {
   const past: [number, number | null, number | null, string | null][] = [
     [1, 4, 3, "Good focus in the morning"],
     [2, 3, 3, null],
@@ -141,6 +141,24 @@ SEEDERS["0003_check_ins.sql"] = async (db, { today }) => {
     [6, 5, 4, "Finished the problem set early"],
     [7, 3, 2, null],
   ];
+  // A week of planned tasks too, so the progress charts have history (not tied to check-ins).
+  const taskHistory: [number, number, number][] = [
+    [1, 4, 4],
+    [2, 3, 2],
+    [4, 5, 3],
+    [5, 4, 4],
+    [6, 5, 5],
+    [7, 3, 1],
+  ];
+  for (const [back, planned, done] of taskHistory) {
+    const day = addDays(today, -back);
+    for (let i = 0; i < planned; i++) {
+      await db.query(
+        `insert into tasks (user_id, title, day, is_priority, done_at, sort_order) values ($1, $2, $3, $4, $5, $6)`,
+        [DEMO_USER_ID, `Sample task ${i + 1}`, day, i === 0, i < done ? at(day, "17:00") : null, i],
+      );
+    }
+  }
   for (const [back, mood, energy, note] of past) {
     const day = addDays(today, -back);
     await db.query(`insert into check_ins (user_id, day, mood, energy, note) values ($1, $2, $3, $4, $5)`, [
