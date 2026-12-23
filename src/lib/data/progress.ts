@@ -4,9 +4,11 @@ import { query } from "../db";
 import { rangeBounds, type Range, type RangeBounds } from "../progress/ranges";
 import {
   buildDayStats,
+  habitGrid,
   habitRows,
   totalsOf,
   type DayStat,
+  type HabitGrid,
   type HabitRow,
   type ProgressInput,
   type Totals,
@@ -25,6 +27,8 @@ export interface ProgressData {
   /** null for all time, or when nothing was recorded before. */
   previousTotals: Totals | null;
   habits: HabitRow[];
+  /** Every habit against every day, for the spreadsheet view. */
+  grid: HabitGrid;
   xpTotal: number;
   /** Nothing has been recorded yet. */
   empty: boolean;
@@ -101,6 +105,7 @@ export async function loadProgress(userId: string, today: string, range: Range):
     totals: totalsOf(days),
     previousTotals: comparable ? totalsOf(previous!) : null,
     habits: habitRows(input, bounds.from, bounds.to),
+    grid: habitGrid(input, bounds.from, bounds.to),
     xpTotal: xpSummary.total,
     empty: firstActivity === null,
   };

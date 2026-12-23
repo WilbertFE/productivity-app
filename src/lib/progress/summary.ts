@@ -236,6 +236,56 @@ export function habitRows(input: ProgressInput, from: Day, to: Day): HabitRow[] 
     });
 }
 
+// ---- spreadsheet grid: every habit, every day ----------------------------------
+
+/**
+ * done: the day counted. partial: something was logged but the target was not
+ * met. none: nothing yet. off: not judged (before you started, or a habit that
+ * is not part of a minimum day).
+ */
+export type GridState = "done" | "partial" | "none" | "off";
+
+export interface HabitGridRow {
+  habitId: string;
+  name: string;
+  /** One state per day, in the same order as `HabitGrid.days`. */
+  cells: GridState[];
+}
+
+export interface HabitGrid {
+  days: Day[];
+  rows: HabitGridRow[];
+}
+
+/** The grid shows at most this many of the latest days. */
+export const GRID_MAX_DAYS = 92;
+
+export function habitGrid(input: ProgressInput, from: Day, to: Day): HabitGrid {
+  const minimum = new Set(input.minimumDays);
+  const logsByHabit = groupBy(input.logs, (l) => l.habitId);
+  const all = daysBetween(from, to);
+  const days = all.length > GRID_MAX_DAYS ? all.slice(-GRID_MAX_DAYS) : all;
+
+  const rows = input.habits
+    .filter((h) => !h.archived)
+    .map((habit): HabitGridRow => {
+      const mine = logsByHabit.get(habit.id) ?? [];
+      const loggedDays = new Set(mine.map((l) => l.day));
+      const cells = days.map((day): GridState => {
+        if (input.firstActivity === null || day < input.firstActivity) return "off";
+        // Weekly and interval habits are not judged every day: a day is done when it was logged.
+        if (!isDailyHabit(habit.type)) return loggedDays.has(day) ? "done" : "none";
+        const minimumDay = minimum.has(day);
+        if (!habitCountsToday(habit, minimumDay)) return "off";
+        const status = evaluateHabit(habit, mine, day, { minimumDay });
+        if (status.done) return "done";
+        return status.logged ? "partial" : "none";
+      });
+      return { habitId: habit.id, name: habit.name, cells };
+    });
+  return { days, rows };
+}
+
 // ---- comparing two periods ---------------------------------------------------
 
 export interface Change {

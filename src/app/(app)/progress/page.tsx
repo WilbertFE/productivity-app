@@ -4,6 +4,7 @@ import { getSettings } from "@/lib/data/settings";
 import { dayLabel } from "@/lib/format-day";
 import { isRange } from "@/lib/progress/ranges";
 import { requireSession } from "@/lib/session";
+import { HabitGrid } from "./components/habit-grid";
 import { HabitTable } from "./components/habit-table";
 import { ProgressCharts } from "./components/progress-charts";
 import { RangeTabs } from "./components/range-tabs";
@@ -43,6 +44,10 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
             xpTotal={data.xpTotal}
           />
           <ProgressCharts data={data} />
+          <section className="space-y-3 rounded-2xl border bg-card p-4">
+            <h2 className="text-lg font-bold">Habit grid</h2>
+            <HabitGrid grid={data.grid} today={data.bounds.to} />
+          </section>
           <section className="space-y-3 rounded-2xl border bg-card p-4">
             <h2 className="text-lg font-bold">Habits</h2>
             <HabitTable rows={data.habits} />

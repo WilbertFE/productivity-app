@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Habit, HabitLog } from "../habits/types";
-import { buildDayStats, changeOf, habitRows, totalsOf, weeklyBuckets, type ProgressInput } from "./summary";
+import { buildDayStats, changeOf, habitGrid, habitRows, totalsOf, weeklyBuckets, type ProgressInput } from "./summary";
 
 const check: Habit = { id: "h1", key: null, name: "Chess", type: "check", target: {}, minimum: null, isCore: true, sortOrder: 0, archived: false };
 const study: Habit = {
@@ -106,4 +106,33 @@ test("changes: counts as a difference, rates as percentage points", () => {
   assert.deepEqual(changeOf(7, 4, "count"), { diff: 3, kind: "count" });
   assert.deepEqual(changeOf(0.75, 0.5, "points"), { diff: 25, kind: "points" });
   assert.equal(changeOf(3, null, "count"), null);
+});
+
+test("the habit grid marks done, partial, none and off for each day", () => {
+  const input = base({
+    firstActivity: "2026-03-02",
+    logs: [log("h1", "2026-03-02"), log("h2", "2026-03-02", 60), log("h2", "2026-03-03", 30)],
+  });
+  const grid = habitGrid(input, "2026-03-01", "2026-03-04");
+  assert.equal(grid.days.length, 4);
+  const [chess, study] = grid.rows;
+  assert.deepEqual(chess.cells, ["off", "done", "none", "none"]);
+  assert.deepEqual(study.cells, ["off", "done", "partial", "none"]);
+});
+
+test("the grid judges core habits by their minimum on a minimum day, and skips the rest", () => {
+  const easy: Habit = { ...check, id: "h3", name: "Gym-ish", isCore: false };
+  const input = base({ habits: [study, easy], logs: [log("h2", "2026-03-02", 25)], minimumDays: ["2026-03-02"] });
+  const [s, e] = habitGrid(input, "2026-03-02", "2026-03-02").rows;
+  assert.deepEqual(s.cells, ["done"]);
+  assert.deepEqual(e.cells, ["off"]);
+});
+
+test("weekly habits show the days they were logged, and the grid keeps only the latest days", () => {
+  const gym: Habit = { id: "h4", key: null, name: "Gym", type: "weekly_count", target: { min: 3 }, minimum: null, isCore: false, sortOrder: 2, archived: false };
+  const input = base({ habits: [gym], logs: [log("h4", "2026-03-03")] });
+  assert.deepEqual(habitGrid(input, "2026-03-02", "2026-03-04").rows[0].cells, ["none", "done", "none"]);
+  const long = habitGrid(input, "2025-01-01", "2026-03-04");
+  assert.equal(long.days.length, 92);
+  assert.equal(long.days[91], "2026-03-04");
 });
