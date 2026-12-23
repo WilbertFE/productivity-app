@@ -1,0 +1,23 @@
+# Normalise line endings for text so the repo stays consistent across machines.
+# This line MUST come first: for the same path the LAST matching rule wins, so
+# placed after the binary rules below it would turn text detection back on for
+# *.pdf and friends and undo them.
+* text=auto
+
+# Git guesses whether a file is binary by looking for a NUL byte near the
+# start. That guess fails on a small generated PDF - reportlab's output can
+# have none in the first 8 KB - and with core.autocrlf=true git then "fixes"
+# its line endings on checkout and silently corrupts the file. The certificate
+# PDFs happen to contain NULs early and are detected correctly, which is luck
+# rather than a rule. Say it explicitly instead.
+*.pdf   binary
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.webp  binary
+*.gif   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.otf   binary
