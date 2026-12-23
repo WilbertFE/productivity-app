@@ -10,11 +10,12 @@ import { AiError, type AiProvider, type JsonRequest } from "./provider";
 // That is why the review prompt holds only numbers and goal titles (prompt.ts).
 
 /**
- * NOT VERIFIED: this name comes from third-party write-ups and the SDK's own
- * doc comments, not from a model-list call with a real key. If Gemini answers
- * "model not found", set GEMINI_MODEL to a current Flash model in AI Studio.
+ * Checked with a real key (model list plus a test call): `gemini-2.5-flash`
+ * answers reliably and does not spend tokens on hidden "thinking". The newest
+ * Flash models (3.7, 3.8) returned 503 "high demand" or were slow, and 3.5
+ * spends several hundred thinking tokens first. Set GEMINI_MODEL to change it.
  */
-export const DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
+export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
 
 export function geminiModel(): string {
   return process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
@@ -45,7 +46,8 @@ async function once(req: JsonRequest, apiKey: string): Promise<string> {
       responseMimeType: "application/json",
       responseJsonSchema: req.jsonSchema,
       temperature: 0.4,
-      maxOutputTokens: 1024,
+      // Room for the answer even if the model thinks a little first.
+      maxOutputTokens: 2048,
       abortSignal: AbortSignal.timeout(req.timeoutMs),
     },
   });
