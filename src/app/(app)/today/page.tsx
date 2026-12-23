@@ -1,4 +1,5 @@
 import { addDays, todayFor } from "@/lib/dates";
+import { getCheckInSummary } from "@/lib/data/check-ins";
 import { getDayPlan } from "@/lib/data/day-plan";
 import { loadHabitBoard } from "@/lib/data/habit-board";
 import { getSettings } from "@/lib/data/settings";
@@ -7,6 +8,7 @@ import { getXpSummary } from "@/lib/data/xp";
 import { requireSession } from "@/lib/session";
 import { MAX_PLANNED, MAX_PRIORITIES } from "@/lib/tasks/types";
 import { BacklogCard } from "./components/backlog-card";
+import { CheckInCard } from "./components/check-in-card";
 import { DaySwitcher } from "./components/day-switcher";
 import { HabitStrip } from "./components/habit-strip";
 import { NextActionCard } from "./components/next-action-card";
@@ -32,11 +34,12 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
   const planningTomorrow = (await searchParams).day === "tomorrow";
   const day = planningTomorrow ? addDays(today, 1) : today;
 
-  const [planned, backlog, plan, xp] = await Promise.all([
+  const [planned, backlog, plan, xp, checkIn] = await Promise.all([
     listPlanned(userId, day, tz),
     listBacklog(userId, today, tz),
     getDayPlan(userId, day),
     getXpSummary(userId, today),
+    getCheckInSummary(userId, today),
   ]);
   // Habits are about today, so they use today's minimum-day setting.
   const todayPlan = planningTomorrow ? await getDayPlan(userId, today) : plan;
@@ -133,6 +136,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
       ) : (
         <>
           <NextActionCard tasks={planned} timezone={tz} />
+          <CheckInCard checkIn={checkIn.today} stats={checkIn.stats} />
           <ProgressCard
             done={doneCount + board.done}
             total={planned.length + board.total}

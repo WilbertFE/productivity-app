@@ -9,6 +9,7 @@ export const XP = {
   habitMinimum: 8,
   focus: 10,
   plan: 10,
+  checkin: 5,
 } as const;
 
 export type XpKind = keyof typeof XP;

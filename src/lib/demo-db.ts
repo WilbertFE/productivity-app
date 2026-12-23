@@ -16,7 +16,23 @@ type Db = {
   exec(text: string): Promise<unknown>;
 };
 
-const globalForDemo = globalThis as unknown as { __demoDb?: Promise<Db> };
+interface DemoState {
+  db: Db;
+  applied: Set<string>;
+  /** Serialises migration syncs so two requests never apply the same file twice. */
+  lock: Promise<void>;
+}
+
+const globalForDemo = globalThis as unknown as { __demoState?: Promise<DemoState> };
+
+interface SeedContext {
+  tz: string;
+  today: string;
+  at: (day: string, time: string) => string;
+}
+
+/** Sample data for later migrations, keyed by file name. Generic, never personal. */
+const SEEDERS: Record<string, (db: Db, ctx: SeedContext) => Promise<void>> = {};
 
 function slug(name: string): string {
   return name
@@ -33,11 +49,12 @@ function readHabits() {
   return parsed.habits.map((h) => habitInputSchema.parse(h));
 }
 
-async function seed(db: Db) {
+function seedContext(): SeedContext {
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const today = todayFor(tz);
-  const at = (day: string, time: string) => zonedTimeToUtc(day, time, tz).toISOString();
+  return { tz, today: todayFor(tz), at: (day, time) => zonedTimeToUtc(day, time, tz).toISOString() };
+}
 
+async function seedBase(db: Db, { tz, today, at }: SeedContext) {
   await db.query(`insert into "user" (id, name, email, "emailVerified") values ($1, 'Demo', $2, true)`, [
     DEMO_USER_ID,
     DEMO_USER_EMAIL,
@@ -113,7 +130,52 @@ async function seed(db: Db) {
   }
 }
 
-async function createDemoDb(): Promise<Db> {
+// Check-ins: the last week, with one missed day (forgiven), and today left open to try the button.
+SEEDERS["0003_check_ins.sql"] = async (db, { today }) => {
+  const past: [number, number | null, number | null, string | null][] = [
+    [1, 4, 3, "Good focus in the morning"],
+    [2, 3, 3, null],
+    // 3 days ago: no check-in (a forgiven miss)
+    [4, 2, 2, "Slow start, got going after lunch"],
+    [5, 4, 4, null],
+    [6, 5, 4, "Finished the problem set early"],
+    [7, 3, 2, null],
+  ];
+  for (const [back, mood, energy, note] of past) {
+    const day = addDays(today, -back);
+    await db.query(`insert into check_ins (user_id, day, mood, energy, note) values ($1, $2, $3, $4, $5)`, [
+      DEMO_USER_ID,
+      day,
+      mood,
+      energy,
+      note,
+    ]);
+    await db.query(
+      `insert into xp_events (user_id, kind, ref, amount, day) values ($1, 'checkin', $2::text, 5, $2::date)
+       on conflict do nothing`,
+      [DEMO_USER_ID, day],
+    );
+  }
+};
+
+const MIGRATIONS_DIR = () => path.join(process.cwd(), "supabase", "migrations");
+const migrationFiles = () => readdirSync(MIGRATIONS_DIR()).filter((f) => f.endsWith(".sql")).sort();
+
+/** Applies migrations that have not run yet, each followed by its sample data. */
+async function applyNew(state: DemoState) {
+  const files = migrationFiles();
+  if (files.every((f) => state.applied.has(f))) return;
+  const ctx = seedContext();
+  for (const file of files) {
+    if (state.applied.has(file)) continue;
+    await state.db.exec(readFileSync(path.join(MIGRATIONS_DIR(), file), "utf8"));
+    state.applied.add(file);
+    if (file === "0002_app.sql") await seedBase(state.db, ctx);
+    else await SEEDERS[file]?.(state.db, ctx);
+  }
+}
+
+async function createDemoState(): Promise<DemoState> {
   const { PGlite } = await import("@electric-sql/pglite");
   // Same value shapes as the pg pool in pool.ts: DATE stays 'YYYY-MM-DD', numbers are numbers.
   const db = new PGlite({
@@ -121,20 +183,26 @@ async function createDemoDb(): Promise<Db> {
   }) as unknown as Db;
   // Supabase has these roles; the migrations revoke access from them.
   await db.exec("create role anon; create role authenticated;");
-
-  const dir = path.join(process.cwd(), "supabase", "migrations");
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
-    await db.exec(readFileSync(path.join(dir, file), "utf8"));
-  }
-  await seed(db);
-  return db;
+  const state: DemoState = { db, applied: new Set(), lock: Promise.resolve() };
+  await applyNew(state);
+  return state;
 }
 
-function getDemoDb(): Promise<Db> {
+async function getDemoDb(): Promise<Db> {
   if (!isDemo()) throw new Error("Demo database requested outside demo mode.");
   // Cached on globalThis so dev hot reloads keep the same data.
-  globalForDemo.__demoDb ??= createDemoDb();
-  return globalForDemo.__demoDb;
+  const pending = (globalForDemo.__demoState ??= createDemoState());
+  let state: DemoState;
+  try {
+    state = await pending;
+  } catch (err) {
+    globalForDemo.__demoState = undefined; // a failed start is retried, not remembered
+    throw err;
+  }
+  // A migration added while the server is running is applied on the next query.
+  state.lock = state.lock.then(() => applyNew(state));
+  await state.lock;
+  return state.db;
 }
 
 // One connection, so transactions from different requests must not interleave:

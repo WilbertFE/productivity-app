@@ -18,6 +18,11 @@ test("XP values are positive: nothing is ever taken away", () => {
   for (const amount of Object.values(XP)) assert.ok(amount > 0);
 });
 
+test("showing up earns a small, fixed reward", () => {
+  assert.equal(XP.checkin, 5);
+  assert.ok(XP.checkin < XP.habit);
+});
+
 test("priorities are worth more than ordinary tasks, and the minimum still earns something", () => {
   assert.ok(XP.priority > XP.task);
   assert.ok(XP.habitMinimum > 0 && XP.habitMinimum < XP.habit);
