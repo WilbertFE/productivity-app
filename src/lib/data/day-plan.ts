@@ -1,6 +1,8 @@
 import "server-only";
 import { run, withTransaction, lockUser, query } from "../db";
 import { RuleError } from "../errors";
+import { getHabitByKey } from "./habits";
+import { logHabitTx } from "./habit-logs";
 import { awardXp } from "./xp";
 
 export interface DayPlan {
@@ -36,6 +38,7 @@ export async function saveDayPlan(
   userId: string,
   day: string,
   change: { minimumDay?: boolean; confirm?: boolean },
+  today: string,
 ): Promise<{ plan: DayPlan; xp: number }> {
   return withTransaction(async (client) => {
     await lockUser(client, userId);
@@ -61,7 +64,13 @@ export async function saveDayPlan(
       [userId, day, change.minimumDay ?? null, change.confirm ?? false],
     );
 
-    const xp = change.confirm ? await awardXp(client, userId, "plan", day, day) : 0;
+    let xp = 0;
+    if (change.confirm) {
+      xp += await awardXp(client, userId, "plan", day, day);
+      // Confirming the plan also ticks the "plan the day" habit (once the day has started).
+      const habit = day <= today ? await getHabitByKey(userId, "plan_day", client) : null;
+      if (habit) xp += (await logHabitTx(client, userId, habit, { day }, today)).xp;
+    }
     return { plan: toPlan(saved), xp };
   });
 }

@@ -1,5 +1,5 @@
 import "server-only";
-import { query } from "../db";
+import { query, run, type Queryable } from "../db";
 import type { Habit, HabitInput, HabitType } from "../habits/types";
 
 interface Row {
@@ -40,6 +40,13 @@ export async function listHabits(userId: string, opts: { includeArchived?: boole
 
 export async function getHabit(userId: string, id: string): Promise<Habit | null> {
   const rows = await query<Row>(`select ${COLUMNS} from habits where user_id = $1 and id = $2`, [userId, id]);
+  return rows[0] ? toHabit(rows[0]) : null;
+}
+
+/** The habit playing a special role (key 'study' or 'plan_day'), if there is one. */
+export async function getHabitByKey(userId: string, key: string, db?: Queryable): Promise<Habit | null> {
+  const sql = `select ${COLUMNS} from habits where user_id = $1 and key = $2 and not archived`;
+  const rows = db ? await run<Row>(db, sql, [userId, key]) : await query<Row>(sql, [userId, key]);
   return rows[0] ? toHabit(rows[0]) : null;
 }
 

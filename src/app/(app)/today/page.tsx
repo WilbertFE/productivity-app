@@ -1,5 +1,6 @@
 import { addDays, todayFor } from "@/lib/dates";
 import { getDayPlan } from "@/lib/data/day-plan";
+import { loadHabitBoard } from "@/lib/data/habit-board";
 import { getSettings } from "@/lib/data/settings";
 import { listBacklog, listPlanned } from "@/lib/data/tasks";
 import { getXpSummary } from "@/lib/data/xp";
@@ -7,6 +8,7 @@ import { requireSession } from "@/lib/session";
 import { MAX_PLANNED, MAX_PRIORITIES } from "@/lib/tasks/types";
 import { BacklogCard } from "./components/backlog-card";
 import { DaySwitcher } from "./components/day-switcher";
+import { HabitStrip } from "./components/habit-strip";
 import { NextActionCard } from "./components/next-action-card";
 import { PlanBar } from "./components/plan-bar";
 import { ProgressCard } from "./components/progress-card";
@@ -36,6 +38,9 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
     getDayPlan(userId, day),
     getXpSummary(userId, today),
   ]);
+  // Habits are about today, so they use today's minimum-day setting.
+  const todayPlan = planningTomorrow ? await getDayPlan(userId, today) : plan;
+  const board = await loadHabitBoard(userId, today, todayPlan.minimumDay);
 
   const priorities = planned.filter((t) => t.isPriority);
   const others = planned.filter((t) => !t.isPriority);
@@ -122,8 +127,14 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
       ) : (
         <>
           <NextActionCard tasks={planned} timezone={tz} />
-          <ProgressCard done={doneCount} total={planned.length} xpTotal={xp.total} xpToday={xp.today} />
+          <ProgressCard
+            done={doneCount + board.done}
+            total={planned.length + board.total}
+            xpTotal={xp.total}
+            xpToday={xp.today}
+          />
           {tasks}
+          <HabitStrip cards={board.cards} done={board.done} total={board.total} />
           {timeline}
           {planBar}
           {dump}

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { parseBody, parseQuery, withRules } from "@/lib/api";
+import { todayFor } from "@/lib/dates";
 import { getDayPlan, saveDayPlan } from "@/lib/data/day-plan";
+import { getTimezone } from "@/lib/data/settings";
 import { requireApiSession } from "@/lib/session";
 import { dayField } from "@/lib/validation/tasks";
 
@@ -27,5 +29,8 @@ export async function PUT(request: Request) {
   const body = await parseBody(request, putSchema);
   if (!body.ok) return body.response;
   const { day, ...change } = body.data;
-  return withRules(async () => NextResponse.json(await saveDayPlan(auth.userId, day, change)));
+  return withRules(async () => {
+    const today = todayFor(await getTimezone(auth.userId));
+    return NextResponse.json(await saveDayPlan(auth.userId, day, change, today));
+  });
 }
