@@ -12,6 +12,9 @@ export interface Task {
   end: string | null;
   done: boolean;
   sortOrder: number;
+  /** The weekly goal this task is a step toward. */
+  weeklyGoalId: string | null;
+  goalTitle: string | null;
 }
 
 /** Result of a change that may have earned XP. */

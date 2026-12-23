@@ -27,3 +27,8 @@ test("priorities are worth more than ordinary tasks, and the minimum still earns
   assert.ok(XP.priority > XP.task);
   assert.ok(XP.habitMinimum > 0 && XP.habitMinimum < XP.habit);
 });
+
+test("goal progress earns a little once a day, and reaching a goal earns a lot", () => {
+  assert.equal(XP.goalProgress, 5);
+  assert.ok(XP.goalAchieved > XP.priority);
+});

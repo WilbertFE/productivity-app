@@ -13,6 +13,8 @@ const task = (over: Partial<Task> = {}): Task => ({
   end: null,
   done: false,
   sortOrder: n,
+  weeklyGoalId: null,
+  goalTitle: null,
   ...over,
 });
 

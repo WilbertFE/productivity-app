@@ -10,6 +10,8 @@ export const XP = {
   focus: 10,
   plan: 10,
   checkin: 5,
+  goalProgress: 5,
+  goalAchieved: 50,
 } as const;
 
 export type XpKind = keyof typeof XP;

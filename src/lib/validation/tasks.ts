@@ -9,6 +9,7 @@ export const taskCreateSchema = z.object({
   title,
   /** Put the task straight into that day's plan. Omit to leave it in the dump. */
   day: dayField.nullish(),
+  weeklyGoalId: z.uuid().nullish(),
 });
 
 export const taskPatchSchema = z
@@ -19,6 +20,8 @@ export const taskPatchSchema = z
     start: timeField.nullable().optional(),
     end: timeField.nullable().optional(),
     done: z.boolean().optional(),
+    /** Link the task to a weekly goal, or null to unlink. */
+    weeklyGoalId: z.uuid().nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "Nothing to change");
 
