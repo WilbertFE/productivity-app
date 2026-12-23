@@ -1,0 +1,65 @@
+{
+  "habits": [
+    {
+      "key": "example_check",
+      "name": "Example: done / not done",
+      "type": "check",
+      "target": {},
+      "isCore": false
+    },
+    {
+      "key": "example_quantity",
+      "name": "Example: quantity",
+      "type": "quantity",
+      "target": { "amount": 2000, "unit": "ml" },
+      "minimum": { "amount": 500 },
+      "isCore": true
+    },
+    {
+      "key": "study",
+      "name": "Example: study (the focus timer adds time here)",
+      "type": "duration",
+      "target": { "minutes": 60 },
+      "minimum": { "minutes": 20 },
+      "isCore": true
+    },
+    {
+      "key": "plan_day",
+      "name": "Example: plan the day (ticked when you confirm your plan)",
+      "type": "check",
+      "target": {},
+      "minimum": {},
+      "isCore": true
+    },
+    {
+      "key": "example_weekly",
+      "name": "Example: times per week",
+      "type": "weekly_count",
+      "target": { "min": 3, "max": 4 }
+    },
+    {
+      "key": "example_interval",
+      "name": "Example: every N days",
+      "type": "interval",
+      "target": { "everyDays": 3 }
+    },
+    {
+      "key": "example_sleep",
+      "name": "Example: sleep",
+      "type": "sleep",
+      "target": { "bedBy": "22:00", "wakeBy": "06:00", "minHours": 7 }
+    },
+    {
+      "key": "example_limit",
+      "name": "Example: daily limit",
+      "type": "limit",
+      "target": { "maxMinutes": 60 }
+    },
+    {
+      "key": "example_ratio",
+      "name": "Example: yes / no share of days",
+      "type": "daily_ratio",
+      "target": { "minRatio": 0.8, "windowDays": 30 }
+    }
+  ]
+}

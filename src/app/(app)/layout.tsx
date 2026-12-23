@@ -1,8 +1,18 @@
 import { AppShell } from "@/components/app-shell";
+import { ThemeSync } from "@/components/theme-sync";
+import { TimezoneInit } from "@/components/timezone-init";
+import { getSettings } from "@/lib/data/settings";
 import { requireSession } from "@/lib/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // Each page also checks the session: layouts do not re-run on client navigation.
-  await requireSession();
-  return <AppShell>{children}</AppShell>;
+  const { userId } = await requireSession();
+  const settings = await getSettings(userId);
+  return (
+    <AppShell>
+      <ThemeSync theme={settings.theme} />
+      {settings.timezone === null && <TimezoneInit />}
+      {children}
+    </AppShell>
+  );
 }
