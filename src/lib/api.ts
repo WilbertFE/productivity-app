@@ -1,6 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { RuleError } from "./errors";
 
 type Parsed<T> = { ok: true; data: T } | { ok: false; response: NextResponse };
 
@@ -40,6 +41,19 @@ export function parseQuery<T extends z.ZodType>(request: Request, schema: T): Pa
 export function parseId(id: string): Parsed<string> {
   const result = z.uuid().safeParse(id);
   return result.success ? { ok: true, data: result.data } : { ok: false, response: badRequest("Invalid id") };
+}
+
+/**
+ * Runs a handler body and turns a broken business rule (RuleError) into its
+ * 4xx response. Anything else is a real error and is rethrown.
+ */
+export async function withRules(fn: () => Promise<NextResponse>): Promise<NextResponse> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof RuleError) return badRequest(err.message, err.status);
+    throw err;
+  }
 }
 
 /** Postgres unique-violation. */

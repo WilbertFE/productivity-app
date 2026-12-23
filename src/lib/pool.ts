@@ -1,4 +1,11 @@
-import { Pool } from "pg";
+import { Pool, types } from "pg";
+
+// Return plain values instead of Date / string for the types we use:
+// DATE stays 'YYYY-MM-DD' (no accidental time zone shift), bigint and numeric
+// become numbers.
+types.setTypeParser(1082, (v) => v);
+types.setTypeParser(20, (v) => Number(v));
+types.setTypeParser(1700, (v) => Number(v));
 
 /**
  * Builds a pg Pool without connecting. Shared by the app (via db.ts) and the

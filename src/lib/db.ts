@@ -16,12 +16,18 @@ export function getPool(): Pool {
   return pool;
 }
 
-export async function query<T extends QueryResultRow = QueryResultRow>(
-  text: string,
-  params: unknown[] = [],
-): Promise<T[]> {
-  const { rows } = await getPool().query<T>(text, params);
-  return rows;
+/** Anything that can run a query: the pool, or one connection inside a transaction. */
+export interface Queryable {
+  query(text: string, params?: unknown[]): Promise<{ rows: unknown[] }>;
+}
+
+/** Runs a query on `db` and returns the rows. */
+export async function run<T = QueryResultRow>(db: Queryable, text: string, params: unknown[] = []): Promise<T[]> {
+  return (await db.query(text, params)).rows as T[];
+}
+
+export function query<T = QueryResultRow>(text: string, params: unknown[] = []): Promise<T[]> {
+  return run<T>(getPool(), text, params);
 }
 
 /** Runs fn inside a transaction on one connection. */
@@ -38,4 +44,9 @@ export async function withTransaction<T>(fn: (client: PoolClient) => Promise<T>)
   } finally {
     client.release();
   }
+}
+
+/** Serialises writes for one user inside a transaction (cheap: single user). */
+export async function lockUser(client: Queryable, userId: string): Promise<void> {
+  await client.query("select pg_advisory_xact_lock(hashtext($1))", [userId]);
 }
