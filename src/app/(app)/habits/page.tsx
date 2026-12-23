@@ -1,4 +1,7 @@
-export default function HabitsPage() {
+import { requireSession } from "@/lib/session";
+
+export default async function HabitsPage() {
+  await requireSession();
   return (
     <>
       <h1 className="text-2xl font-bold tracking-tight">Habits</h1>

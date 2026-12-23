@@ -1,4 +1,7 @@
-export default function FocusPage() {
+import { requireSession } from "@/lib/session";
+
+export default async function FocusPage() {
+  await requireSession();
   return (
     <>
       <h1 className="text-2xl font-bold tracking-tight">Focus</h1>
