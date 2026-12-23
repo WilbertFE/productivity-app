@@ -1,6 +1,7 @@
 import {
   CalendarCheck,
   CalendarClock,
+  Flag,
   LayoutDashboard,
   LineChart,
   ListChecks,
@@ -40,6 +41,7 @@ export const MODULES: AppModule[] = [
     nav: [
       { href: "/today", label: "Today", icon: CalendarCheck },
       { href: "/habits", label: "Habits", icon: ListChecks },
+      { href: "/goals", label: "Goals", icon: Flag },
       { href: "/focus", label: "Focus", icon: Timer },
       { href: "/progress", label: "Progress", icon: LineChart },
       { href: "/settings", label: "Settings", icon: Settings },

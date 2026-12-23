@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Clock, MoreHorizontal, Star, Trash2, Undo2 } from "lucide-react";
+import { Clock, Flag, MoreHorizontal, Star, Trash2, Undo2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,12 +17,14 @@ import { useMutate } from "@/hooks/use-mutate";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { Task, TaskResult } from "@/lib/tasks/types";
+import { LinkGoalDialog, type GoalOption } from "./link-goal-dialog";
 import { TimeBoxDialog } from "./time-box-dialog";
 
-export function TaskRow({ task, prioritiesFull }: { task: Task; prioritiesFull: boolean }) {
+export function TaskRow({ task, prioritiesFull, weeklyGoals }: { task: Task; prioritiesFull: boolean; weeklyGoals: GoalOption[] }) {
   const { run, pending } = useMutate();
   const reduceMotion = useReducedMotion();
   const [boxOpen, setBoxOpen] = useState(false);
+  const [goalOpen, setGoalOpen] = useState(false);
 
   const patch = (body: Record<string, unknown>, label?: string) =>
     run(() => api<TaskResult>(`/api/tasks/${task.id}`, { method: "PATCH", body }), label);
@@ -49,6 +51,11 @@ export function TaskRow({ task, prioritiesFull }: { task: Task; prioritiesFull: 
             <Clock className="size-3.5" aria-hidden /> {task.start} to {task.end}
           </p>
         )}
+        {task.goalTitle && (
+          <p className="mt-1 flex items-center gap-1 text-sm text-primary-text">
+            <Flag className="size-3.5 shrink-0" aria-hidden /> <span className="min-w-0 break-words">{task.goalTitle}</span>
+          </p>
+        )}
       </div>
       {task.isPriority && <Badge variant="outline" className="border-primary-text text-primary-text">Priority</Badge>}
 
@@ -69,6 +76,9 @@ export function TaskRow({ task, prioritiesFull }: { task: Task; prioritiesFull: 
           >
             <Star /> {task.isPriority ? "Remove priority" : prioritiesFull ? "Priority (3 already)" : "Make priority"}
           </DropdownMenuItem>
+          <DropdownMenuItem className="h-10" onSelect={() => setGoalOpen(true)}>
+            <Flag /> {task.weeklyGoalId ? "Change goal" : "Link to goal"}
+          </DropdownMenuItem>
           <DropdownMenuItem className="h-10" onSelect={() => patch({ day: null })}>
             <Undo2 /> Back to dump
           </DropdownMenuItem>
@@ -82,6 +92,7 @@ export function TaskRow({ task, prioritiesFull }: { task: Task; prioritiesFull: 
         </DropdownMenuContent>
       </DropdownMenu>
 
+      {goalOpen && <LinkGoalDialog key={task.weeklyGoalId ?? "none"} task={task} goals={weeklyGoals} onOpenChange={setGoalOpen} />}
       {boxOpen && <TimeBoxDialog key={`${task.start}-${task.end}`} task={task} open onOpenChange={setBoxOpen} />}
     </motion.li>
   );

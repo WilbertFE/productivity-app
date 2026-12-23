@@ -1,9 +1,11 @@
 import { todayFor } from "@/lib/dates";
+import { listGoalViews } from "@/lib/data/goals";
 import { loadProgress } from "@/lib/data/progress";
 import { getSettings } from "@/lib/data/settings";
 import { dayLabel } from "@/lib/format-day";
 import { isRange } from "@/lib/progress/ranges";
 import { requireSession } from "@/lib/session";
+import { GoalsProgress } from "./components/goals-progress";
 import { HabitGrid } from "./components/habit-grid";
 import { HabitTable } from "./components/habit-table";
 import { ProgressCharts } from "./components/progress-charts";
@@ -18,7 +20,8 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
 
   const { range: requested } = await searchParams;
   const range = isRange(requested) ? requested : "week";
-  const data = await loadProgress(userId, todayFor(settings.timezone), range);
+  const today = todayFor(settings.timezone);
+  const [data, goals] = await Promise.all([loadProgress(userId, today, range), listGoalViews(userId, settings.timezone, today)]);
 
   return (
     <div className="space-y-6">
@@ -48,6 +51,7 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
             <h2 className="text-lg font-bold">Habit grid</h2>
             <HabitGrid grid={data.grid} today={data.bounds.to} />
           </section>
+          <GoalsProgress goals={goals} from={data.bounds.from} to={data.bounds.to} />
           <section className="space-y-3 rounded-2xl border bg-card p-4">
             <h2 className="text-lg font-bold">Habits</h2>
             <HabitTable rows={data.habits} />

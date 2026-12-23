@@ -73,6 +73,6 @@ export function paceNote(p: GoalProgress, unit: string): string {
     case "behind":
       return `A little behind. About ${p.remainingPerWeek} ${unit} a week gets you there.`;
     case "on_track":
-      return p.daysLeft <= 1 ? "Due today." : `On track. ${p.daysLeft} days left.`;
+      return "On track.";
   }
 }

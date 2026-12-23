@@ -178,6 +178,48 @@ SEEDERS["0003_check_ins.sql"] = async (db, { today, at }) => {
   }
 };
 
+// Goals: two generic monthly goals (one close to its deadline, so it lands in "Do now"),
+// weekly steps, a little progress, and one Today task linked to a step. Nothing here is real data.
+SEEDERS["0005_goals.sql"] = async (db, { today }) => {
+  const insert = async (text: string, params: unknown[]) => (await db.query(text, params)).rows as { id: string }[];
+  const goal = async (
+    level: string, parent: string | null, title: string, unit: string, target: number, start: number,
+    deadline: string, why: string | null, hours: number | null, important: boolean, order: number,
+  ) =>
+    (await insert(
+      `insert into goals (user_id, level, parent_id, title, metric_unit, target_value, start_value, deadline, why,
+                          effort_hours_per_week, important, sort_order)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning id`,
+      [DEMO_USER_ID, level, parent, title, unit, target, start, deadline, why, hours, important, order],
+    ))[0].id;
+
+  const reading = await goal("monthly", null, "Read 6 chapters of the algorithms textbook", "chapters", 6, 0, addDays(today, 3), "To feel ready for the next semester", 5, true, 0);
+  const project = await goal("monthly", null, "Ship the first version of the side project", "features", 8, 0, addDays(today, 24), "A project to show in my portfolio", 8, true, 1);
+  await goal("weekly", reading, "Read chapters 5 and 6", "chapters", 2, 0, addDays(today, 3), null, 3, true, 2);
+  const stepB = await goal("weekly", project, "Finish the sign-in and settings screens", "features", 2, 0, addDays(today, 6), null, 4, true, 3);
+  await goal("weekly", project, "Write the project README", "sections", 4, 0, addDays(today, 5), null, 1, false, 4);
+
+  const progress: [string, number, number, string | null][] = [
+    [reading, 5, 2, "Chapters 1 and 2"],
+    [reading, 3, 1, null],
+    [reading, 1, 1, "Chapter 4"],
+    [project, 4, 3, "Auth, profile, settings"],
+    [stepB, 1, 1, null],
+  ];
+  for (const [id, back, amount, note] of progress) {
+    await db.query("insert into goal_progress (goal_id, user_id, day, amount, note) values ($1, $2, $3, $4, $5)", [
+      id, DEMO_USER_ID, addDays(today, -back), amount, note,
+    ]);
+    await db.query(
+      `insert into xp_events (user_id, kind, ref, amount, day) values ($1, 'goalProgress', $2, 5, $3) on conflict do nothing`,
+      [DEMO_USER_ID, `${id}:${addDays(today, -back)}`, addDays(today, -back)],
+    );
+  }
+  await db.query("update tasks set weekly_goal_id = $2 where user_id = $1 and title = $3", [
+    DEMO_USER_ID, stepB, "Draft the project proposal",
+  ]);
+};
+
 // Money: made-up student finances (allowance on the 5th, rent, a laptop goal, two small debts)
 // so every Money page has something to show. Nothing here is real data.
 SEEDERS["0004_money.sql"] = async (db, { today }) => {

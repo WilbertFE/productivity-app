@@ -1,6 +1,7 @@
 import { addDays, todayFor } from "@/lib/dates";
 import { getCheckInSummary } from "@/lib/data/check-ins";
 import { getDayPlan } from "@/lib/data/day-plan";
+import { listWeeklyGoalOptions } from "@/lib/data/goals";
 import { loadHabitBoard } from "@/lib/data/habit-board";
 import { getSettings } from "@/lib/data/settings";
 import { listBacklog, listPlanned } from "@/lib/data/tasks";
@@ -34,12 +35,13 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
   const planningTomorrow = (await searchParams).day === "tomorrow";
   const day = planningTomorrow ? addDays(today, 1) : today;
 
-  const [planned, backlog, plan, xp, checkIn] = await Promise.all([
+  const [planned, backlog, plan, xp, checkIn, weeklyGoals] = await Promise.all([
     listPlanned(userId, day, tz),
     listBacklog(userId, today, tz),
     getDayPlan(userId, day),
     getXpSummary(userId, today),
     getCheckInSummary(userId, today),
+    listWeeklyGoalOptions(userId),
   ]);
   // Habits are about today, so they use today's minimum-day setting.
   const todayPlan = planningTomorrow ? await getDayPlan(userId, today) : plan;
@@ -71,7 +73,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
         {priorities.length > 0 ? (
           <ul className="space-y-2">
             {priorities.map((t) => (
-              <TaskRow key={t.id} task={t} prioritiesFull={prioritiesFull} />
+              <TaskRow key={t.id} task={t} prioritiesFull={prioritiesFull} weeklyGoals={weeklyGoals} />
             ))}
           </ul>
         ) : (
@@ -91,7 +93,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
         {others.length > 0 ? (
           <ul className="space-y-2">
             {others.map((t) => (
-              <TaskRow key={t.id} task={t} prioritiesFull={prioritiesFull} />
+              <TaskRow key={t.id} task={t} prioritiesFull={prioritiesFull} weeklyGoals={weeklyGoals} />
             ))}
           </ul>
         ) : (
