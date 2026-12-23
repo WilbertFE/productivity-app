@@ -31,9 +31,10 @@ export function SummaryTiles({
   totals: Totals;
   previous: Totals | null;
   versus: string | null;
-  xpTotal: number;
+  /** Leave out to hide the level line (the weekly review does). */
+  xpTotal?: number;
 }) {
-  const level = levelFor(xpTotal);
+  const level = xpTotal === undefined ? null : levelFor(xpTotal);
   const p = previous;
   return (
     <section aria-label="Summary" className="grid grid-cols-2 gap-3">
@@ -71,9 +72,11 @@ export function SummaryTiles({
           <p className="text-3xl font-bold tracking-tight tabular-nums">+{totals.xp}</p>
           <ChangeText change={changeOf(totals.xp, p?.xp ?? null, "count")} versus={versus} />
         </div>
-        <p className="text-sm text-muted-foreground tabular-nums">
-          Level {level.level} · {level.toNext} XP to the next
-        </p>
+        {level && (
+          <p className="text-sm text-muted-foreground tabular-nums">
+            Level {level.level} · {level.toNext} XP to the next
+          </p>
+        )}
       </div>
     </section>
   );

@@ -9,6 +9,7 @@ import { GoalsProgress } from "./components/goals-progress";
 import { HabitGrid } from "./components/habit-grid";
 import { HabitTable } from "./components/habit-table";
 import { ProgressCharts } from "./components/progress-charts";
+import { ProgressTabs } from "./components/progress-tabs";
 import { RangeTabs } from "./components/range-tabs";
 import { SummaryTiles } from "./components/summary-tiles";
 
@@ -32,6 +33,7 @@ export default async function ProgressPage({ searchParams }: PageProps<"/progres
         </p>
       </header>
 
+      <ProgressTabs active="overview" />
       <RangeTabs active={range} />
 
       {data.empty ? (
