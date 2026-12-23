@@ -42,6 +42,12 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
   const todayPlan = planningTomorrow ? await getDayPlan(userId, today) : plan;
   const board = await loadHabitBoard(userId, today, todayPlan.minimumDay);
 
+  // The longest running daily streak, shown next to the level.
+  const bestStreak = board.cards.reduce<(typeof board.cards)[number]["streak"] | null>(
+    (best, c) => (c.streak.unit === "day" && c.streak.count > (best?.count ?? 0) ? c.streak : best),
+    null,
+  );
+
   const priorities = planned.filter((t) => t.isPriority);
   const others = planned.filter((t) => !t.isPriority);
   const doneCount = planned.filter((t) => t.done).length;
@@ -132,6 +138,7 @@ export default async function TodayPage({ searchParams }: PageProps<"/today">) {
             total={planned.length + board.total}
             xpTotal={xp.total}
             xpToday={xp.today}
+            streak={bestStreak}
           />
           {tasks}
           <HabitStrip cards={board.cards} done={board.done} total={board.total} />

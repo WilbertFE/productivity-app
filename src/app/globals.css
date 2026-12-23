@@ -75,11 +75,11 @@
   --success: #16a34a;
   --success-foreground: #052e16;
   --success-edge: #15803d;
-  --success-text: #15803d;
+  --success-text: #166534;
   /* Amber = streaks. */
   --streak: #b45309;
   --streak-foreground: #ffffff;
-  --streak-text: #b45309;
+  --streak-text: #92400e;
   --border: #e4dff2;
   --input: #d6cfea;
   --ring: #6d28d9;

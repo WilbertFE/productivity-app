@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Clock, MoreHorizontal, Star, Trash2, Undo2 } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,13 +21,20 @@ import { TimeBoxDialog } from "./time-box-dialog";
 
 export function TaskRow({ task, prioritiesFull }: { task: Task; prioritiesFull: boolean }) {
   const { run, pending } = useMutate();
+  const reduceMotion = useReducedMotion();
   const [boxOpen, setBoxOpen] = useState(false);
 
   const patch = (body: Record<string, unknown>, label?: string) =>
     run(() => api<TaskResult>(`/api/tasks/${task.id}`, { method: "PATCH", body }), label);
 
   return (
-    <li className={cn("flex items-center gap-3 rounded-xl border bg-card p-3", task.done && "opacity-75")}>
+    <motion.li
+      // A small pop when a task becomes done. `initial={false}` means no animation on page load.
+      initial={false}
+      animate={!reduceMotion && task.done ? { scale: [1, 1.03, 1] } : { scale: 1 }}
+      transition={{ duration: 0.3 }}
+      className={cn("flex items-center gap-3 rounded-xl border bg-card p-3", task.done && "border-success/50 opacity-80")}
+    >
       <Checkbox
         checked={task.done}
         disabled={pending}
@@ -75,6 +83,6 @@ export function TaskRow({ task, prioritiesFull }: { task: Task; prioritiesFull: 
       </DropdownMenu>
 
       {boxOpen && <TimeBoxDialog key={`${task.start}-${task.end}`} task={task} open onOpenChange={setBoxOpen} />}
-    </li>
+    </motion.li>
   );
 }
