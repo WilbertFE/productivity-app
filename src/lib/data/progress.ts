@@ -37,7 +37,7 @@ export interface ProgressData {
 /** Streaks look back this far, so habit logs are loaded that far too. */
 const LOG_LOOKBACK_DAYS = 125;
 
-async function firstActivityDay(userId: string): Promise<string | null> {
+export async function firstActivityDay(userId: string): Promise<string | null> {
   const rows = await query<{ first: string | null }>(
     `select least(
         (select min(day) from check_ins where user_id = $1),
@@ -50,10 +50,13 @@ async function firstActivityDay(userId: string): Promise<string | null> {
   return rows[0]?.first ?? null;
 }
 
-export async function loadProgress(userId: string, today: string, range: Range): Promise<ProgressData> {
-  const firstActivity = await firstActivityDay(userId);
-  const bounds = rangeBounds(range, today, firstActivity);
-  const lo = bounds.previous?.from ?? bounds.from;
+/** Everything the progress and review screens count from, for the days `lo` to `today`. */
+export async function loadProgressInput(
+  userId: string,
+  today: string,
+  lo: string,
+  firstActivity: string | null,
+): Promise<{ input: ProgressInput; xpTotal: number }> {
   const logsFrom = lo < addDays(today, -LOG_LOOKBACK_DAYS) ? lo : addDays(today, -LOG_LOOKBACK_DAYS);
 
   const [checkIns, tasks, minimumDays, habits, logs, focus, xp, xpSummary] = await Promise.all([
@@ -92,6 +95,14 @@ export async function loadProgress(userId: string, today: string, range: Range):
     xp,
     firstActivity,
   };
+  return { input, xpTotal: xpSummary.total };
+}
+
+export async function loadProgress(userId: string, today: string, range: Range): Promise<ProgressData> {
+  const firstActivity = await firstActivityDay(userId);
+  const bounds = rangeBounds(range, today, firstActivity);
+  const lo = bounds.previous?.from ?? bounds.from;
+  const { input, xpTotal } = await loadProgressInput(userId, today, lo, firstActivity);
 
   const days = buildDayStats(input, bounds.from, bounds.to);
   const previous = bounds.previous ? buildDayStats(input, bounds.previous.from, bounds.previous.to) : null;
@@ -106,7 +117,7 @@ export async function loadProgress(userId: string, today: string, range: Range):
     previousTotals: comparable ? totalsOf(previous!) : null,
     habits: habitRows(input, bounds.from, bounds.to),
     grid: habitGrid(input, bounds.from, bounds.to),
-    xpTotal: xpSummary.total,
+    xpTotal,
     empty: firstActivity === null,
   };
 }
