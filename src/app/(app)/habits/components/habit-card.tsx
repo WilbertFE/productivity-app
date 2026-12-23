@@ -1,11 +1,11 @@
 import { CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { HabitControls } from "@/components/habit-controls";
 import { StreakBadge } from "@/components/streak-badge";
 import { describeTarget } from "@/lib/habits/describe";
 import type { HabitCardData } from "@/lib/habits/board";
 import { cn } from "@/lib/utils";
-import { HabitControls } from "./habit-controls";
 
 export function HabitCard({ data, minimumDay }: { data: HabitCardData; minimumDay: boolean }) {
   const { habit, status, streak, countsToday } = data;
