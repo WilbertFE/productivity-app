@@ -1,5 +1,6 @@
 import { AppShell } from "@/components/app-shell";
 import { CelebrationProvider } from "@/components/celebration-provider";
+import { CountdownWatcher } from "@/components/countdown-watcher";
 import { ThemeSync } from "@/components/theme-sync";
 import { TimezoneInit } from "@/components/timezone-init";
 import { getSettings } from "@/lib/data/settings";
@@ -14,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <AppShell>
         <ThemeSync theme={settings.theme} />
         {settings.timezone === null && <TimezoneInit />}
+        <CountdownWatcher />
         {children}
       </AppShell>
     </CelebrationProvider>

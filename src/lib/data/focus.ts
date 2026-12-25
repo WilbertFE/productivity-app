@@ -4,8 +4,8 @@ import { todayFor } from "../dates";
 import { RuleError } from "../errors";
 import { FocusError, creditMinutes, transition, type FocusAction, type SessionState } from "../focus/session";
 import { pomodoro } from "../focus/pomodoro";
+import { countsAsStudy, type SessionConfig } from "../focus/presets";
 import type { FocusResponse, FocusSession } from "../focus/types";
-import type { TimerConfig } from "../validation/settings";
 import { getHabitByKey } from "./habits";
 import { logHabitTx } from "./habit-logs";
 import { awardXp } from "./xp";
@@ -15,7 +15,7 @@ interface Row {
   task_id: string | null;
   task_title: string | null;
   method: string;
-  config: TimerConfig;
+  config: SessionConfig;
   phase: string;
   round: number;
   phase_started_at: Date;
@@ -56,13 +56,28 @@ export async function getActiveSession(userId: string): Promise<FocusSession | n
   return rows[0] ? toSession(rows[0]) : null;
 }
 
+/** The settings of the most recent session, to preselect the same lengths next time. */
+export async function getLastSessionConfig(userId: string): Promise<SessionConfig | null> {
+  const rows = await query<{ config: SessionConfig }>("select config from focus_sessions where user_id = $1 order by created_at desc limit 1", [userId]);
+  return rows[0]?.config ?? null;
+}
+
+/** Study minutes the timer added on `day` (not the ones typed in by hand). */
+export async function timerMinutesOn(userId: string, day: string): Promise<number> {
+  const rows = await query<{ n: number }>(
+    "select coalesce(sum(value), 0)::float8 as n from habit_logs where user_id = $1 and day = $2 and source = 'timer'",
+    [userId, day],
+  );
+  return rows[0]?.n ?? 0;
+}
+
 /** The active session together with the server's clock, so the client can correct for its own. */
 export async function getFocusState(userId: string): Promise<{ session: FocusSession | null; serverNow: number }> {
   const session = await getActiveSession(userId);
   return { session, serverNow: Date.now() };
 }
 
-export async function startSession(userId: string, taskId: string | null, config: TimerConfig): Promise<FocusSession> {
+export async function startSession(userId: string, taskId: string | null, config: SessionConfig): Promise<FocusSession> {
   return withTransaction(async (client) => {
     await lockUser(client, userId);
     const [active] = await run<{ id: string }>(client, "select id from focus_sessions where user_id = $1 and status <> 'stopped' limit 1", [userId]);
@@ -114,7 +129,8 @@ export async function actOnSession(userId: string, id: string, action: FocusActi
     let xp = 0;
     let studyMinutes = 0;
     const minutes = creditMinutes(result.focusMs, result.completed, pomodoro.phaseLengthMs(row.config, row.phase));
-    if (minutes >= 1) {
+    // A session switched to "not study" adds no study time and no XP.
+    if (minutes >= 1 && countsAsStudy(row.config)) {
       const day = todayFor(tz, new Date(now));
       const ref = `${id}:${row.round}`;
       const study = await getHabitByKey(userId, "study", client);

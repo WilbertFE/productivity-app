@@ -1,14 +1,17 @@
 import { todayFor } from "@/lib/dates";
 import { getDayPlan } from "@/lib/data/day-plan";
-import { getFocusState } from "@/lib/data/focus";
+import { getFocusState, getLastSessionConfig, timerMinutesOn } from "@/lib/data/focus";
 import { loadHabitBoard } from "@/lib/data/habit-board";
 import { getSettings } from "@/lib/data/settings";
 import { listPlanned } from "@/lib/data/tasks";
+import { presetOf } from "@/lib/focus/presets";
 import { requireSession } from "@/lib/session";
 import { HabitControls } from "@/components/habit-controls";
 import { Progress } from "@/components/ui/progress";
 import { FocusStart } from "./components/focus-start";
+import { FocusTabs } from "./components/focus-tabs";
 import { FocusTimer } from "./components/focus-timer";
+import { FocusTotal } from "./components/focus-total";
 import { LockScreenNote } from "./components/lock-screen-note";
 
 export default async function FocusPage({ searchParams }: PageProps<"/focus">) {
@@ -21,7 +24,16 @@ export default async function FocusPage({ searchParams }: PageProps<"/focus">) {
   const rawTask = (await searchParams).task;
   const requestedTask = typeof rawTask === "string" ? rawTask : null;
 
-  const [{ session, serverNow }, planned, plan] = await Promise.all([getFocusState(userId), listPlanned(userId, today, tz), getDayPlan(userId, today)]);
+  const [{ session, serverNow }, planned, plan, last, focusedMin] = await Promise.all([
+    getFocusState(userId),
+    listPlanned(userId, today, tz),
+    getDayPlan(userId, today),
+    getLastSessionConfig(userId),
+    timerMinutesOn(userId, today),
+  ]);
+  // Last used lengths if they are a preset, otherwise whatever matches Settings.
+  const lastPreset = last ? presetOf(last) : "saved";
+  const initialPreset = lastPreset === "saved" ? presetOf(settings.timer) : lastPreset;
   const board = await loadHabitBoard(userId, today, plan.minimumDay);
   const study = board.cards.find((c) => c.habit.key === "study");
   const openTasks = planned.filter((t) => !t.done);
@@ -31,13 +43,17 @@ export default async function FocusPage({ searchParams }: PageProps<"/focus">) {
     <div className="space-y-6">
       <header className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight">Focus</h1>
-        <p className="text-muted-foreground">Finished focus time is added to your study habit automatically.</p>
+        <p className="text-muted-foreground">Study blocks are added to your study habit automatically.</p>
       </header>
+      <FocusTabs active="pomodoro" />
 
       {session ? (
-        <FocusTimer session={session} serverNow={serverNow} />
+        <FocusTimer session={session} serverNow={serverNow} focusedMin={focusedMin} />
       ) : (
-        <FocusStart tasks={openTasks} initialTaskId={initialTaskId} timer={settings.timer} />
+        <>
+          <FocusTotal minutes={focusedMin} />
+          <FocusStart tasks={openTasks} initialTaskId={initialTaskId} timer={settings.timer} initialPreset={initialPreset} />
+        </>
       )}
 
       <section aria-labelledby="study-title" className="space-y-3 rounded-2xl border bg-card p-4">

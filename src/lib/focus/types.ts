@@ -1,4 +1,4 @@
-import type { TimerConfig } from "../validation/settings";
+import type { SessionConfig } from "./presets";
 
 /** A running or paused focus session, as the client sees it. Timestamps are ISO strings. */
 export interface FocusSession {
@@ -6,7 +6,7 @@ export interface FocusSession {
   taskId: string | null;
   taskTitle: string | null;
   method: string;
-  config: TimerConfig;
+  config: SessionConfig;
   phase: string;
   round: number;
   phaseStartedAt: string;
