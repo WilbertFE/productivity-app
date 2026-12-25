@@ -13,6 +13,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // API routes answer 401 themselves; /sign-in must stay reachable.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|sign-in).*)"],
+  // API routes answer 401 themselves; /sign-in must stay reachable. The service
+  // worker, manifest and icons hold nothing private and are fetched without cookies.
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|sign-in|sw\\.js|manifest\\.webmanifest|icon-192\\.png|icon-512\\.png|apple-icon\\.png).*)"],
 };

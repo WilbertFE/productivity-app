@@ -20,6 +20,7 @@ export const taskPatchSchema = z
     start: timeField.nullable().optional(),
     end: timeField.nullable().optional(),
     done: z.boolean().optional(),
+    remindMinutes: z.union([z.literal(30), z.literal(60)]).nullable().optional(),
     /** Link the task to a weekly goal, or null to unlink. */
     weeklyGoalId: z.uuid().nullable().optional(),
   })

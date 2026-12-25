@@ -20,6 +20,9 @@ function routeFiles(dir: string): string[] {
 // Better Auth's own catch-all handles its own sessions and rate limits.
 const isAuthRoute = (file: string) => file.split(path.sep).join("/").includes("/api/auth/");
 
+// Scheduled jobs have no signed-in user; they must check the shared secret instead.
+const isCronRoute = (file: string) => file.split(path.sep).join("/").includes("/api/cron/");
+
 test("there are API routes to check", () => {
   assert.ok(routeFiles(API_DIR).length > 5);
 });
@@ -36,7 +39,7 @@ test("every exported handler calls requireApiSession before doing anything", () 
       const rest = source.slice(start + 1);
       const next = rest.search(/export\s+async\s+function\s/);
       const body = next === -1 ? rest : rest.slice(0, next);
-      const check = body.indexOf("requireApiSession(");
+      const check = body.indexOf(isCronRoute(file) ? "isCronRequest(" : "requireApiSession(");
       const firstAwait = body.indexOf("await ");
       if (check === -1 || firstAwait < check - 10) {
         problems.push(`${path.relative(process.cwd(), file)}: ${method}`);

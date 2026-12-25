@@ -1,5 +1,8 @@
 export const MAX_PLANNED = 5;
 export const MAX_PRIORITIES = 3;
+/** Minutes before a time box that a reminder can be sent. */
+export const REMIND_OPTIONS = [30, 60] as const;
+export type RemindMinutes = (typeof REMIND_OPTIONS)[number];
 
 export interface Task {
   id: string;
@@ -11,6 +14,8 @@ export interface Task {
   start: string | null;
   end: string | null;
   done: boolean;
+  /** Reminder before the time box; null = off. */
+  remindMinutes: RemindMinutes | null;
   sortOrder: number;
   /** The weekly goal this task is a step toward. */
   weeklyGoalId: string | null;

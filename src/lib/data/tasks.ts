@@ -2,7 +2,7 @@ import "server-only";
 import { getPool, query, run, lockUser, withTransaction, type Queryable } from "../db";
 import { timeOfDay, zonedTimeToUtc } from "../dates";
 import { RuleError } from "../errors";
-import { MAX_PLANNED, MAX_PRIORITIES, type Task, type TaskResult } from "../tasks/types";
+import { MAX_PLANNED, MAX_PRIORITIES, type RemindMinutes, type Task, type TaskResult } from "../tasks/types";
 import type { TaskCreate, TaskPatch } from "../validation/tasks";
 import { awardXp } from "./xp";
 
@@ -16,9 +16,10 @@ interface Row {
   done_at: Date | null;
   sort_order: number;
   weekly_goal_id: string | null;
+  remind_minutes: RemindMinutes | null;
 }
 
-const COLS = "id, title, day, is_priority, start_at, end_at, done_at, sort_order, weekly_goal_id";
+const COLS = "id, title, day, is_priority, start_at, end_at, done_at, sort_order, weekly_goal_id, remind_minutes";
 
 const toTask = (r: Row, tz: string, goalTitles: Map<string, string> = new Map()): Task => ({
   id: r.id,
@@ -28,6 +29,7 @@ const toTask = (r: Row, tz: string, goalTitles: Map<string, string> = new Map())
   start: r.start_at ? timeOfDay(r.start_at, tz) : null,
   end: r.end_at ? timeOfDay(r.end_at, tz) : null,
   done: r.done_at !== null,
+  remindMinutes: r.remind_minutes,
   sortOrder: r.sort_order,
   weeklyGoalId: r.weekly_goal_id,
   goalTitle: r.weekly_goal_id ? (goalTitles.get(r.weekly_goal_id) ?? null) : null,
@@ -180,6 +182,8 @@ export async function updateTask(
     const goalId = patch.weeklyGoalId !== undefined ? patch.weeklyGoalId : cur.weekly_goal_id;
     if (patch.weeklyGoalId) await checkWeeklyGoal(client, userId, patch.weeklyGoalId);
 
+    const remind = patch.remindMinutes !== undefined ? patch.remindMinutes : cur.remind_minutes;
+
     const newlyDone = patch.done === true && cur.done_at === null;
     const [row] = await run<Row>(
       client,
@@ -189,10 +193,13 @@ export async function updateTask(
                          when $8::boolean then coalesce(done_at, now())
                          else null end,
           weekly_goal_id = $9,
+          remind_minutes = $10,
+          -- a moved time box or a new notice period is reminded again
+          reminded_at = case when start_at is distinct from $6 or remind_minutes is distinct from $10 then null else reminded_at end,
           updated_at = now()
         where user_id = $1 and id = $2
         returning ${COLS}`,
-      [userId, id, patch.title ?? cur.title, day, isPriority, startAt, endAt, patch.done ?? null, goalId],
+      [userId, id, patch.title ?? cur.title, day, isPriority, startAt, endAt, patch.done ?? null, goalId, remind],
     );
 
     let xp = 0;

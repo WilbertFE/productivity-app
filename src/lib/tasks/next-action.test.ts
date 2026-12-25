@@ -15,6 +15,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   sortOrder: n,
   weeklyGoalId: null,
   goalTitle: null,
+  remindMinutes: null,
   ...over,
 });
 

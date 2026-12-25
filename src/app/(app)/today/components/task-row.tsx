@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Clock, Flag, MoreHorizontal, Star, Trash2, Undo2 } from "lucide-react";
+import { Bell, Clock, Flag, MoreHorizontal, Star, Trash2, Undo2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,13 @@ export function TaskRow({ task, prioritiesFull, weeklyGoals }: { task: Task; pri
         {task.start && task.end && (
           <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
             <Clock className="size-3.5" aria-hidden /> {task.start} to {task.end}
+            {task.remindMinutes && !task.done && (
+              <span className="ml-2 flex items-center gap-1">
+                <Bell className="size-3.5" aria-hidden />
+                <span className="sr-only">Reminder </span>
+                {task.remindMinutes === 60 ? "1 h" : "30 min"}
+              </span>
+            )}
           </p>
         )}
         {task.goalTitle && (
